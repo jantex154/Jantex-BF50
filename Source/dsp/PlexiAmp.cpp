@@ -284,7 +284,7 @@ void PlexiAmp::prepare (double sampleRate)
     // (a shared 820R / 250uF cathode is modelled as 1640R / 125uF per half).
     v1a.setup (fs, v1Supply, 100e3, config.v1Rk, config.v1Ck);
     v1b.setup (fs, v1Supply, 100e3, config.v1Rk, config.v1Ck);
-    // V2a: 100k plate, 820R cathode, bypassed (0.68uF) or not
+    // V2a: 100k plate, 820R cathode (unbypassed on both 1966-67 circuits)
     v2a.setup (fs, v2Supply, 100e3, 820.0, config.v2Ck);
     // V2b: direct-coupled cathode follower, 100k cathode resistor
     cf.setup (fs, v2Supply, 0.0, 100e3, 0.0);

@@ -13,8 +13,8 @@ struct CircuitConfig
 {
     // V1 (both triodes): cathode resistor / bypass cap per half
     double v1Rk = 820.0, v1Ck = 250e-6;
-    // V2a cathode bypass (0 = unbypassed)
-    double v2Ck = 0.68e-6;
+    // V2a cathode bypass (0 = unbypassed; the 0.68uF bypass only arrived in 1968)
+    double v2Ck = 0.0;
     // bright cap across Loudness I (0 = none) and treble bypass across the 470k mixer
     double brightCap = 500e-12, mixerCap = 470e-12;
     // tone stack slope resistor and treble cap
@@ -35,7 +35,6 @@ struct CircuitConfig
             // no bright cap, 500p mixer cap, 56k / 250p tone stack,
             // 0.1uF PI coupling caps, 4 x EL34 into a 1.75k OT, saggy supply.
             c.v1Rk = 1640.0; c.v1Ck = 125e-6;
-            c.v2Ck = 0.0;
             c.brightCap = 0.0; c.mixerCap = 500e-12;
             c.stackSlope = 56e3; c.stackTreble = 250e-12;
             c.tubesPerSide = 2; c.raa = 1750.0; c.powerGridCap = 0.1e-6;

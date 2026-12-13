@@ -16,7 +16,7 @@ Guitar ─► 68k ─► V1a ECC83 (High Treble)  100k / 820R+250uF ─┐
          0.022u ─► Loudness I 1M(A) ║ 500p bright cap ─► 470k ║ 470p ─┐
          0.022u ─► Loudness II 1M(A) ─────────────────────► 470k ─────┤
                                                                        ▼
-                          V2a ECC83 100k / 820R+0.68uF  (grid conduction loads the network)
+                          V2a ECC83 100k / 820R unbypassed (grid conduction loads the network)
                                        ▼ direct coupled
                           V2b cathode follower, 100k cathode
                                        ▼
@@ -57,7 +57,7 @@ Pick the model with the selector above the amp head (parameter "Amp Model").
 | | BF-50 (1966 black flag, 50 W) | SB-100 (1967 Super Bass, 100 W) |
 |---|---|---|
 | V1 cathode | 820R / 250uF per half | shared 820R / 250uF |
-| V2a cathode | 820R / 0.68uF | 820R, unbypassed |
+| V2a cathode | 820R, unbypassed | 820R, unbypassed |
 | Bright cap (Loudness I) | 500p | none |
 | Mixer treble cap | 470p | 500p |
 | Tone stack slope / treble cap | 33k / 470p | 56k / 250p |
