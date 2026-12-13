@@ -38,8 +38,18 @@ jobs:
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R "build/BF50Plexi_artefacts/$BUILD_TYPE/AU/BF-50 Plexi.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
+          sleep 5
           auval -a | grep -i "Bf50" || true
-          auval -strict -v aufx Bf50 Optb
+          set +e
+          auval -strict -v aufx Bf50 Optb > auval.log 2>&1
+          rc=$?
+          cat auval.log
+          if [ $rc -ne 0 ]; then
+            grep -iE "error|fail|warning|didn't|not found|FATAL" auval.log | head -n 40 > auerr.txt
+            tail -n 25 auval.log >> auerr.txt
+            echo "::error title=auval::$(sed ':a;N;$!ba;s/\n/%0A/g' auerr.txt)"
+            exit $rc
+          fi
 
       - name: Package
         run: |
