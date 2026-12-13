@@ -1,0 +1,89 @@
+name: Build plugin
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  BUILD_TYPE: Release
+
+jobs:
+  macos:
+    name: macOS (AU + VST3 + Standalone, universal)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Xcode \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+
+      - name: Build
+        run: cmake --build build --config $BUILD_TYPE --parallel
+
+      - name: Validate Audio Unit (auval)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/BF50Plexi_artefacts/$BUILD_TYPE/AU/BF-50 Plexi.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -a | grep -i "Bf50" || true
+          auval -strict -v aufx Bf50 Optb
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          ART="build/BF50Plexi_artefacts/$BUILD_TYPE"
+          ditto -c -k --keepParent "$ART/AU/BF-50 Plexi.component"  "dist/BF-50-Plexi-macOS-AU.zip"
+          ditto -c -k --keepParent "$ART/VST3/BF-50 Plexi.vst3"      "dist/BF-50-Plexi-macOS-VST3.zip"
+          ditto -c -k --keepParent "$ART/Standalone/BF-50 Plexi.app" "dist/BF-50-Plexi-macOS-Standalone.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BF-50-Plexi-macOS
+          path: dist/*.zip
+
+  windows:
+    name: Windows (VST3 + Standalone, x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config $env:BUILD_TYPE --parallel
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $art = "build/BF50Plexi_artefacts/$env:BUILD_TYPE"
+          Compress-Archive -Path "$art/VST3/BF-50 Plexi.vst3" -DestinationPath "dist/BF-50-Plexi-Windows-VST3.zip"
+          Compress-Archive -Path "$art/Standalone/BF-50 Plexi.exe" -DestinationPath "dist/BF-50-Plexi-Windows-Standalone.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BF-50-Plexi-Windows
+          path: dist/*.zip
+
+  release:
+    name: Attach builds to GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ macos, windows ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip

@@ -1,0 +1,8 @@
+build/
+build-*/
+.vs/
+*.user
+.DS_Store
+
+# Local JUCE checkout (CI and fresh clones fetch JUCE 8.0.4 via CMake FetchContent)
+JUCE/
