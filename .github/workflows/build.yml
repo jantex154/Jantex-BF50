@@ -33,6 +33,10 @@ jobs:
           split -l 15 errors.txt chunk_ || true
           for f in chunk_*; do [ -f "$f" ] && echo "::error title=Compile errors::$(sed ':a;N;$!ba;s/\n/%0A/g' "$f")"; done
 
+      - name: Check microphone permission in app bundle
+        run: |
+          /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "build/BF50Plexi_artefacts/$BUILD_TYPE/Standalone/BF-50 Plexi.app/Contents/Info.plist" || { echo "::error title=Info.plist::NSMicrophoneUsageDescription missing from Standalone app"; exit 1; }
+
       - name: Validate Audio Unit (auval)
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components

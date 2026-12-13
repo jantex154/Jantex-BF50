@@ -38,6 +38,8 @@ juce_add_plugin(BF50Plexi
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "BF-50 Plexi needs audio input access to process your guitar signal from your audio interface."
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES "Fx" "Distortion" "Amp"
     AU_MAIN_TYPE "kAudioUnitType_Effect"
