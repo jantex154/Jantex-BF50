@@ -5,6 +5,46 @@
 namespace bf50
 {
 
+/** Which amplifier circuit is modelled. */
+enum class AmpModel { BlackFlag50 = 0, SuperBass100 = 1 };
+
+/** Component values that differ between the modelled amplifiers. */
+struct CircuitConfig
+{
+    // V1 (both triodes): cathode resistor / bypass cap per half
+    double v1Rk = 820.0, v1Ck = 250e-6;
+    // V2a cathode bypass (0 = unbypassed)
+    double v2Ck = 0.68e-6;
+    // bright cap across Loudness I (0 = none) and treble bypass across the 470k mixer
+    double brightCap = 500e-12, mixerCap = 470e-12;
+    // tone stack slope resistor and treble cap
+    double stackSlope = 33e3, stackTreble = 470e-12;
+    // power stage
+    int tubesPerSide = 1;                  // 1 = 2 x EL34 (50 W), 2 = 4 x EL34 (100 W)
+    double raa = 3400.0;                   // OT primary, plate to plate
+    double powerGridCap = 22e-9;           // PI -> power-grid coupling caps
+    double rSupply = 120.0, iAux = 0.018;  // supply source resistance, preamp/screen/PI draw
+
+    static CircuitConfig forModel (AmpModel m)
+    {
+        CircuitConfig c;
+        if (m == AmpModel::SuperBass100)
+        {
+            // 1967 100 W "bass" plexi (JMP faceplate, late-'67 power supply):
+            // shared V1 cathode (820R / 250uF for both halves), unbypassed V2a,
+            // no bright cap, 500p mixer cap, 56k / 250p tone stack,
+            // 0.1uF PI coupling caps, 4 x EL34 into a 1.75k OT, saggy supply.
+            c.v1Rk = 1640.0; c.v1Ck = 125e-6;
+            c.v2Ck = 0.0;
+            c.brightCap = 0.0; c.mixerCap = 500e-12;
+            c.stackSlope = 56e3; c.stackTreble = 250e-12;
+            c.tubesPerSide = 2; c.raa = 1750.0; c.powerGridCap = 0.1e-6;
+            c.rSupply = 160.0; c.iAux = 0.030;
+        }
+        return c;
+    }
+};
+
 /** Front-panel controls, all knobs 0..10 like the real amp. */
 struct AmpControls
 {
@@ -26,6 +66,7 @@ class ToneStack
 {
 public:
     void prepare (double sampleRate) { fs = sampleRate; z = {}; }
+    void setComponents (double slopeR, double trebleC) { R4 = slopeR; C1 = trebleC; }
     void setControls (double treble01, double middle01, double bass01);
     inline double process (double x) noexcept
     {
@@ -36,11 +77,12 @@ public:
         return y;
     }
 
-    // '60s plexi values: 250k treble, 1M bass, 25k mid, 33k slope, 470p / 22n / 22n
-    static constexpr double R1 = 250e3, R2 = 1e6, R3 = 25e3, R4 = 33e3;
-    static constexpr double C1 = 470e-12, C2 = 22e-9, C3 = 22e-9;
+    // '60s plexi values: 250k treble, 1M bass, 25k mid, slope R4, C1 / 22n / 22n
+    static constexpr double R1 = 250e3, R2 = 1e6, R3 = 25e3;
+    static constexpr double C2 = 22e-9, C3 = 22e-9;
 
 private:
+    double R4 = 33e3, C1 = 470e-12;
     double fs = 48000;
     std::array<double, 4> b { 0, 0, 0, 0 }, a { 1, 0, 0, 0 };
     std::array<double, 3> z {};
@@ -90,7 +132,7 @@ private:
 class PowerAmp
 {
 public:
-    void prepare (double sampleRate);
+    void prepare (double sampleRate, const CircuitConfig& cfg);
 
     /** Trial solve; returns the speaker voltage. */
     double solve (double drive1, double rs1, double drive2, double rs2) noexcept;
@@ -107,8 +149,9 @@ private:
     CouplingRC grid[2];
     Biquad zRes, zInd;     // speaker impedance: LF resonance + voice-coil inductance
 
-    static constexpr double vbNom = 460.0, raa = 3400.0, rLoad = 16.0, rStopper = 5.6e3, kgP = 4.0e-4;
-    static constexpr double rSupply = 120.0, cSupply = 50e-6, screenDrop = 10.0, iAux = 0.018;
+    static constexpr double vbNom = 460.0, rLoad = 16.0, rStopper = 5.6e3, kgP = 4.0e-4;
+    static constexpr double cSupply = 50e-6, screenDrop = 10.0;
+    double raa = 3400.0, rSupply = 120.0, iAux = 0.018, nTubes = 1.0;
     double kOut = 0, vb = vbNom, vbIdle = vbNom, vnl = vbNom;
     double d = 0;              // committed differential plate current
     double tD = 0, tItot = 0;  // trial
@@ -123,6 +166,13 @@ private:
 class PlexiAmp
 {
 public:
+    /** Select the circuit; takes effect at the next prepare(). */
+    void setModel (AmpModel m) noexcept { model = m; config = CircuitConfig::forModel (m); }
+    AmpModel getModel() const noexcept { return model; }
+
+    /** Global negative-feedback resistor (27k stock, 47k mod). Real-time safe. */
+    void setFeedbackResistor (double ohms) noexcept;
+
     void prepare (double sampleRate);
     void setControls (const AmpControls& c, bool force = false);
 
@@ -135,6 +185,9 @@ private:
 
     double fs = 48000;
     AmpControls controls;
+    AmpModel model = AmpModel::BlackFlag50;
+    CircuitConfig config;
+    double nfbResistor = 27e3;
 
     TriodeStage v1a, v1b, v2a, cf;
     LinearNetwork<7> mixer;
@@ -142,7 +195,7 @@ private:
     ToneStack toneStack;
     PhaseInverter pi;
     PowerAmp power;
-    Biquad feedback;           // 27k / 4.7k + presence network divider
+    Biquad feedback;           // NFB resistor / 4.7k + presence network divider
     Biquad otHighpass, otLowpass, dcBlock;
 
     double fbPrev = 0.0;

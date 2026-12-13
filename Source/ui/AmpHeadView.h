@@ -14,8 +14,10 @@ public:
 };
 
 //==============================================================================
-/** The amplifier page: a mid-60s black-flag 50 W head sitting on a 4x12, with
-    the gold plexi control panel. All controls are live.                      */
+/** The amplifier page: a 1966 black-flag 50 W or 1967 Super Bass 100 W head
+    sitting on a 4x12, with the gold plexi control panel. All controls are live.
+    The amp model and (for the 100 W) the 27k / 47k negative-feedback mod are
+    chosen with the selectors above the head.                                  */
 class AmpHeadView : public juce::Component, private juce::AudioProcessorValueTreeState::Listener,
                     private juce::AsyncUpdater
 {
@@ -31,7 +33,10 @@ public:
 
 private:
     void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
-    void handleAsyncUpdate() override { repaint(); }
+    void handleAsyncUpdate() override { updateSelectors(); repaint(); }
+    void updateSelectors();
+    int model() const;
+    void setChoice (const char* paramId, int index);
 
     void buildTextures();
     void drawHead (juce::Graphics&);
@@ -48,6 +53,7 @@ private:
     juce::Slider knobs[6];   // presence, bass, middle, treble, loudness I, loudness II
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> knobAtt[6];
     BatToggle mains, standby;
+    juce::TextButton modelButtons[2], nfbButtons[2];
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> mainsAtt, standbyAtt;
 
     juce::Image tolex, grille, cabCloth;

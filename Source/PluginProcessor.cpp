@@ -30,6 +30,12 @@ APVTS::ParameterLayout BF50AudioProcessor::createParameterLayout()
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (-36.0f, 12.0f, 0.1f), 0.0f, dbAttr));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "tunerMute", 1 }, "Tuner Mute", true));
 
+    // ---- amplifier model
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "ampModel", 1 }, "Amp Model",
+                    StringArray { "BF-50 (1966 Black Flag 50W)", "SB-100 (1967 Super Bass 100W)" }, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "nfb", 1 }, "Negative Feedback (SB-100)",
+                    StringArray { "27k (Stock)", "47k" }, 0));
+
     // ---- amplifier front panel
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "power", 1 }, "Mains", true));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "operate", 1 }, "Standby", true));
@@ -77,6 +83,8 @@ BF50AudioProcessor::BF50AudioProcessor()
     pHighCut = apvts.getRawParameterValue ("cabHighCut");
     pCabLevel = apvts.getRawParameterValue ("cabLevel");
     pTunerMute = apvts.getRawParameterValue ("tunerMute");
+    pModel = apvts.getRawParameterValue ("ampModel");
+    pNfb = apvts.getRawParameterValue ("nfb");
     for (int i = 0; i < 6; ++i)
         pKnobs[(size_t) i] = apvts.getRawParameterValue (knobIDs[i]);
 
@@ -139,6 +147,9 @@ void BF50AudioProcessor::configureAmp (int osIndex)
     c.middle = knobSmooth[2].getCurrentValue();   c.treble = knobSmooth[3].getCurrentValue();
     c.volumeHighTreble = knobSmooth[4].getCurrentValue(); c.volumeNormal = knobSmooth[5].getCurrentValue();
     c.inputSelect = (int) pChannel->load();
+    currentModel = (int) pModel->load();
+    amp.setModel (currentModel == 1 ? bf50::AmpModel::SuperBass100 : bf50::AmpModel::BlackFlag50);
+    amp.setFeedbackResistor (feedbackResistor());
     amp.prepare (baseRate * oversamplingFactors[osIndex]);
     amp.setControls (c, true);
 
@@ -153,6 +164,12 @@ void BF50AudioProcessor::configureAmp (int osIndex)
     }
 }
 
+double BF50AudioProcessor::feedbackResistor() const
+{
+    // The 47k option is the Super Bass mod; the 50 W black flag keeps its stock 27k.
+    return ((int) pModel->load() == 1 && pNfb->load() > 0.5f) ? 47e3 : 27e3;
+}
+
 void BF50AudioProcessor::updateAmpControls (int numBaseSamples)
 {
     bf50::AmpControls c;
@@ -165,6 +182,7 @@ void BF50AudioProcessor::updateAmpControls (int numBaseSamples)
     }
     c.inputSelect = (int) pChannel->load();
     amp.setControls (c);
+    amp.setFeedbackResistor (feedbackResistor());
 }
 
 void BF50AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -221,8 +239,11 @@ void BF50AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 
     // ---- amp
     const int osIndex = (int) pOS->load();
-    if (osIndex != currentOS)
+    if (osIndex != currentOS || (int) pModel->load() != currentModel)
+    {
         configureAmp (osIndex);
+        modelFade = 0;   // ramp in after a circuit change to avoid a click
+    }
 
     const bool ampOn = pPower->load() > 0.5f && pOperate->load() > 0.5f;
 
@@ -251,6 +272,12 @@ void BF50AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
                     u[i] = (float) (amp.processSample ((double) u[i] * voltsPerFullScale) * fullScalePerVolt);
                 os.processSamplesDown (block);
             }
+        }
+
+        if (modelFade < fadeLength)
+        {
+            for (int i = 0; i < n && modelFade < fadeLength; ++i)
+                m[i] *= (float) modelFade++ / (float) fadeLength;
         }
     }
     else

@@ -50,6 +50,29 @@ Guitar ─► 68k ─► V1a ECC83 (High Treble)  100k / 820R+250uF ─┐
 - **Oversampling**: 1x / 2x / 4x / 8x polyphase IIR. The latency is reported to the host. The
   whole nonlinear circuit runs at the oversampled rate.
 
+## Amp models
+
+Pick the model with the selector above the amp head (parameter "Amp Model").
+
+| | BF-50 (1966 black flag, 50 W) | SB-100 (1967 Super Bass, 100 W) |
+|---|---|---|
+| V1 cathode | 820R / 250uF per half | shared 820R / 250uF |
+| V2a cathode | 820R / 0.68uF | 820R, unbypassed |
+| Bright cap (Loudness I) | 500p | none |
+| Mixer treble cap | 470p | 500p |
+| Tone stack slope / treble cap | 33k / 470p | 56k / 250p |
+| PI to power-grid coupling | 22nF | 0.1uF |
+| Output tubes / OT primary | 2 x EL34 / 3.4k | 4 x EL34 / 1.75k |
+| Supply | 50uF, moderate sag | 50uF, about 80 V sag when cranked |
+| Negative feedback | 27k | **27k (stock) or 47k (switch)** |
+
+The SB-100 has a **NEG. FEEDBACK** switch above the head. 27k is stock; 47k is the common mod that
+lowers the feedback, which gives more gain and grit and slightly looser lows. The switch changes the
+feedback divider in real time, without clicks. Changing the amp model rebuilds the circuit and fades
+the output back in over a few milliseconds.
+
+Original units varied between production runs; the values above are typical for each model.
+
 ## Features
 
 - Front panel: Presence, Bass, Middle, Treble, Loudness I (High Treble), Loudness II (Normal),

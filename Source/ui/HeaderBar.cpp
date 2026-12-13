@@ -268,7 +268,7 @@ void HeaderBar::paint (Graphics& g)
     g.drawText ("BF-50 PLEXI", getWidth() - 300, 14, 280, 20, Justification::centredRight);
     g.setColour (Colours_::dimText);
     g.setFont (uiFont (11.0f, true));
-    g.drawText ("CIRCUIT-MODELED 1966 BLACK FLAG 50W", getWidth() - 300, 32, 280, 14, Justification::centredRight);
+    g.drawText ("CIRCUIT-MODELED 1966-67 PLEXI AMPS", getWidth() - 300, 32, 280, 14, Justification::centredRight);
 
     // vertical end bars like hardware rack ears
     g.setColour (Colour (0xff1f1f1f));

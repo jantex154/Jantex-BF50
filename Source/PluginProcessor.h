@@ -54,6 +54,7 @@ public:
 private:
     void configureAmp (int osIndex);
     void updateAmpControls (int numBaseSamples);
+    double feedbackResistor() const;
 
     std::array<std::unique_ptr<juce::dsp::Oversampling<float>>, 4> oversamplers;
     bf50::PlexiAmp amp;
@@ -65,6 +66,9 @@ private:
     double baseRate = 48000.0;
     int maxBlock = 512;
     int currentOS = -1;
+    int currentModel = -1;
+    int modelFade = 0;
+    static constexpr int fadeLength = 2048;
 
     juce::SmoothedValue<float> inGain, outGain;
     std::array<juce::SmoothedValue<float>, 6> knobSmooth;   // presence, bass, middle, treble, vol1, vol2
@@ -75,6 +79,7 @@ private:
     std::atomic<float>* pOutput {}; std::atomic<float>* pPower {}; std::atomic<float>* pOperate {};
     std::atomic<float>* pChannel {}; std::atomic<float>* pCabOn {}; std::atomic<float>* pLowCut {};
     std::atomic<float>* pHighCut {}; std::atomic<float>* pCabLevel {}; std::atomic<float>* pTunerMute {};
+    std::atomic<float>* pModel {}; std::atomic<float>* pNfb {};
     std::array<std::atomic<float>*, 6> pKnobs {};
 
     static constexpr float voltsPerFullScale = 1.5f;   // 0 dBFS at the input = 1.5 V peak at the jack

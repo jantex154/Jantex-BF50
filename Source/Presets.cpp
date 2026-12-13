@@ -6,7 +6,7 @@ namespace bf50
 namespace
 {
     // Parameters a preset recalls (global I/O and tuner settings are left alone).
-    const char* const presetParams[] = { "presence", "bass", "middle", "treble", "volume1", "volume2", "channel",
+    const char* const presetParams[] = { "ampModel", "nfb", "presence", "bass", "middle", "treble", "volume1", "volume2", "channel",
                                          "gate", "doubler", "spread", "cabOn", "cabLowCut", "cabHighCut", "cabLevel" };
 }
 
@@ -19,13 +19,18 @@ const std::vector<PresetManager::Factory>& PresetManager::factory()
 {
     // channel: 0 = High Treble, 1 = Normal, 2 = Jumpered
     static const std::vector<Factory> presets {
-        { "* Default",              { { "presence", 5 }, { "bass", 5 }, { "middle", 5 }, { "treble", 5 }, { "volume1", 5 }, { "volume2", 3 }, { "channel", 2 }, { "gate", -96 } } },
-        { "Rock Rhythm Crunch",     { { "presence", 6 }, { "bass", 4 }, { "middle", 7 }, { "treble", 6 }, { "volume1", 6 }, { "volume2", 4 }, { "channel", 2 }, { "gate", -72 } } },
-        { "Lead Push",              { { "presence", 5 }, { "bass", 4 }, { "middle", 8 }, { "treble", 7 }, { "volume1", 8 }, { "volume2", 5 }, { "channel", 2 }, { "gate", -68 } } },
-        { "Everything On 10",       { { "presence", 10 }, { "bass", 10 }, { "middle", 10 }, { "treble", 10 }, { "volume1", 10 }, { "volume2", 10 }, { "channel", 2 }, { "gate", -64 } } },
-        { "Edge Of Breakup",        { { "presence", 5 }, { "bass", 5 }, { "middle", 6 }, { "treble", 6 }, { "volume1", 3.5f }, { "volume2", 0 }, { "channel", 0 }, { "gate", -96 } } },
-        { "Normal Channel Warmth",  { { "presence", 3 }, { "bass", 6 }, { "middle", 6 }, { "treble", 4 }, { "volume1", 0 }, { "volume2", 7 }, { "channel", 1 }, { "gate", -80 } } },
-        { "Bright Chime",           { { "presence", 7 }, { "bass", 3 }, { "middle", 5 }, { "treble", 7 }, { "volume1", 4.5f }, { "volume2", 0 }, { "channel", 0 }, { "gate", -96 } } },
+        { "* Default",              { { "ampModel", 0 }, { "nfb", 0 }, { "presence", 5 }, { "bass", 5 }, { "middle", 5 }, { "treble", 5 }, { "volume1", 5 }, { "volume2", 3 }, { "channel", 2 }, { "gate", -96 } } },
+        { "Rock Rhythm Crunch",     { { "ampModel", 0 }, { "nfb", 0 }, { "presence", 6 }, { "bass", 4 }, { "middle", 7 }, { "treble", 6 }, { "volume1", 6 }, { "volume2", 4 }, { "channel", 2 }, { "gate", -72 } } },
+        { "Lead Push",              { { "ampModel", 0 }, { "nfb", 0 }, { "presence", 5 }, { "bass", 4 }, { "middle", 8 }, { "treble", 7 }, { "volume1", 8 }, { "volume2", 5 }, { "channel", 2 }, { "gate", -68 } } },
+        { "Everything On 10",       { { "ampModel", 0 }, { "nfb", 0 }, { "presence", 10 }, { "bass", 10 }, { "middle", 10 }, { "treble", 10 }, { "volume1", 10 }, { "volume2", 10 }, { "channel", 2 }, { "gate", -64 } } },
+        { "Edge Of Breakup",        { { "ampModel", 0 }, { "nfb", 0 }, { "presence", 5 }, { "bass", 5 }, { "middle", 6 }, { "treble", 6 }, { "volume1", 3.5f }, { "volume2", 0 }, { "channel", 0 }, { "gate", -96 } } },
+        { "Normal Channel Warmth",  { { "ampModel", 0 }, { "nfb", 0 }, { "presence", 3 }, { "bass", 6 }, { "middle", 6 }, { "treble", 4 }, { "volume1", 0 }, { "volume2", 7 }, { "channel", 1 }, { "gate", -80 } } },
+        { "Bright Chime",           { { "ampModel", 0 }, { "nfb", 0 }, { "presence", 7 }, { "bass", 3 }, { "middle", 5 }, { "treble", 7 }, { "volume1", 4.5f }, { "volume2", 0 }, { "channel", 0 }, { "gate", -96 } } },
+        // 1967 Super Bass 100 W model (ampModel 1); nfb 0 = 27k stock, 1 = 47k
+        { "SB-100 Clean Thump",     { { "ampModel", 1 }, { "nfb", 0 }, { "presence", 4 }, { "bass", 5 }, { "middle", 5 }, { "treble", 6 }, { "volume1", 0 }, { "volume2", 5 }, { "channel", 1 }, { "gate", -96 } } },
+        { "SB-100 Rhythm Crunch",   { { "ampModel", 1 }, { "nfb", 0 }, { "presence", 6 }, { "bass", 3 }, { "middle", 8 }, { "treble", 7 }, { "volume1", 8 }, { "volume2", 3 }, { "channel", 2 }, { "gate", -72 } } },
+        { "SB-100 47k Raw Rock",    { { "ampModel", 1 }, { "nfb", 1 }, { "presence", 5 }, { "bass", 4 }, { "middle", 7 }, { "treble", 6 }, { "volume1", 7 }, { "volume2", 5 }, { "channel", 2 }, { "gate", -70 } } },
+        { "SB-100 Full Up 47k",     { { "ampModel", 1 }, { "nfb", 1 }, { "presence", 7 }, { "bass", 5 }, { "middle", 10 }, { "treble", 8 }, { "volume1", 10 }, { "volume2", 10 }, { "channel", 2 }, { "gate", -64 } } },
     };
     return presets;
 }

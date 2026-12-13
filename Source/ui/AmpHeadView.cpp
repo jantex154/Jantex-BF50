@@ -88,9 +88,29 @@ AmpHeadView::AmpHeadView (AudioProcessorValueTreeState& state) : apvts (state)
     mainsAtt   = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (apvts, "power", mains);
     standbyAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (apvts, "operate", standby);
 
+    const char* modelNames[2] = { "BF-50  |  1966 BLACK FLAG 50W", "SB-100  |  1967 SUPER BASS 100W" };
+    const char* nfbNames[2]   = { "27k STOCK", "47k" };
+    for (int i = 0; i < 2; ++i)
+    {
+        modelButtons[i].setButtonText (modelNames[i]);
+        modelButtons[i].setTooltip (i == 0 ? "50 W black flag circuit: 2 x EL34, bright cap, 33k / 470p tone stack"
+                                           : "100 W Super Bass circuit: 4 x EL34, shared V1 cathode, 56k / 250p tone stack");
+        modelButtons[i].onClick = [this, i] { setChoice ("ampModel", i); };
+        addAndMakeVisible (modelButtons[i]);
+
+        nfbButtons[i].setButtonText (nfbNames[i]);
+        nfbButtons[i].setTooltip (i == 0 ? "Stock 27k global negative feedback resistor"
+                                         : "47k feedback resistor mod: less feedback, more gain and grit, looser lows");
+        nfbButtons[i].onClick = [this, i] { setChoice ("nfb", i); };
+        addChildComponent (nfbButtons[i]);
+    }
+
     apvts.addParameterListener ("channel", this);
     apvts.addParameterListener ("power", this);
     apvts.addParameterListener ("operate", this);
+    apvts.addParameterListener ("ampModel", this);
+    apvts.addParameterListener ("nfb", this);
+    updateSelectors();
 }
 
 AmpHeadView::~AmpHeadView()
@@ -98,6 +118,36 @@ AmpHeadView::~AmpHeadView()
     apvts.removeParameterListener ("channel", this);
     apvts.removeParameterListener ("power", this);
     apvts.removeParameterListener ("operate", this);
+    apvts.removeParameterListener ("ampModel", this);
+    apvts.removeParameterListener ("nfb", this);
+}
+
+int AmpHeadView::model() const
+{
+    return (int) apvts.getRawParameterValue ("ampModel")->load();
+}
+
+void AmpHeadView::setChoice (const char* paramId, int index)
+{
+    if (auto* p = apvts.getParameter (paramId))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 ((float) index));
+        p->endChangeGesture();
+    }
+    updateSelectors();
+}
+
+void AmpHeadView::updateSelectors()
+{
+    const int m = model();
+    const int nfb = (int) apvts.getRawParameterValue ("nfb")->load();
+    for (int i = 0; i < 2; ++i)
+    {
+        modelButtons[i].setToggleState (m == i, dontSendNotification);
+        nfbButtons[i].setToggleState (nfb == i, dontSendNotification);
+        nfbButtons[i].setVisible (m == 1);
+    }
 }
 
 int AmpHeadView::channel() const
@@ -125,6 +175,11 @@ void AmpHeadView::resized()
     const float ky = panelR.getY() + 56.0f;
     for (int i = 0; i < 6; ++i)
         knobs[i].setBounds (Rectangle<float> (knobSize, knobSize).withCentre ({ knobX[i], ky }).toNearestInt());
+
+    modelButtons[0].setBounds (16, 8, 200, 24);
+    modelButtons[1].setBounds (220, 8, 214, 24);
+    nfbButtons[0].setBounds (912, 8, 94, 24);
+    nfbButtons[1].setBounds (1010, 8, 74, 24);
 
     mains.setBounds (Rectangle<int> (30, 46).withCentre ({ 152, (int) ky }));
     standby.setBounds (Rectangle<int> (30, 46).withCentre ({ 207, (int) ky }));
@@ -207,6 +262,13 @@ void AmpHeadView::paint (Graphics& g)
     drawCabinet (g);
     drawHead (g);
     drawPanel (g);
+
+    if (model() == 1)
+    {
+        g.setColour (Colours_::dimText);
+        g.setFont (uiFont (11.0f, true));
+        g.drawText ("NEG. FEEDBACK", Rectangle<float> (790, 8, 116, 24), Justification::centredRight);
+    }
 }
 
 void AmpHeadView::paintOverChildren (Graphics& g)
@@ -288,13 +350,34 @@ void AmpHeadView::drawHead (Graphics& g)
     g.setColour (Colours::black.withAlpha (0.5f));
     g.drawRoundedRectangle (grilleR.expanded (5.5f), 6.0f, 1.0f);
 
-    // logo: script name in cream, with the small black flag plate below it
+    // logo: script name in cream, with a model plate below it
+    const bool hundred = model() == 1;
+    const String logo = hundred ? "Plexi Hundred" : "Plexi Fifty";
     const float lx = grilleR.getCentreX(), ly = grilleR.getY() + 62.0f;
     g.setFont (scriptFont (52.0f));
     g.setColour (Colours::black.withAlpha (0.55f));
-    g.drawText ("Plexi Fifty", Rectangle<float> (lx - 220, ly - 38, 440, 70).translated (2, 3), Justification::centred);
+    g.drawText (logo, Rectangle<float> (lx - 240, ly - 38, 480, 70).translated (2, 3), Justification::centred);
     g.setColour (Colour (0xfff4eedf));
-    g.drawText ("Plexi Fifty", Rectangle<float> (lx - 220, ly - 38, 440, 70), Justification::centred);
+    g.drawText (logo, Rectangle<float> (lx - 240, ly - 38, 480, 70), Justification::centred);
+
+    if (hundred)
+    {
+        // later '67 heads: plain rectangular gold-on-black model plate
+        const Rectangle<float> plate (lx - 66.0f, ly + 40.0f, 132.0f, 28.0f);
+        g.setColour (Colours::black.withAlpha (0.5f));
+        g.fillRoundedRectangle (plate.translated (1.5f, 2.0f), 3.0f);
+        g.setColour (Colour (0xff050505));
+        g.fillRoundedRectangle (plate, 3.0f);
+        g.setColour (Colour (0xffd9c48a));
+        g.drawRoundedRectangle (plate.reduced (2.0f), 2.0f, 1.0f);
+        g.setFont (panelFont (13.0f));
+        g.setColour (Colour (0xffe8d49a));
+        g.drawText ("S B  -  1 0 0", plate, Justification::centred);
+
+        g.setColour (Colour (0xff050505));
+        g.fillRoundedRectangle (panelR.expanded (5.0f), 4.0f);
+        return;
+    }
 
     Path flag;
     const float fy = ly + 40.0f, fw = 120.0f, fh = 30.0f;

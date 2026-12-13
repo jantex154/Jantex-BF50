@@ -179,11 +179,15 @@ void PhaseInverter::commit() noexcept
 //==============================================================================
 // Power amp
 //==============================================================================
-void PowerAmp::prepare (double sampleRate)
+void PowerAmp::prepare (double sampleRate, const CircuitConfig& cfg)
 {
     fs = sampleRate;
-    grid[0].setup (fs, 22e-9, 220e3);
-    grid[1].setup (fs, 22e-9, 220e3);
+    raa = cfg.raa;
+    rSupply = cfg.rSupply;
+    iAux = cfg.iAux;
+    nTubes = (double) std::max (cfg.tubesPerSide, 1);
+    grid[0].setup (fs, cfg.powerGridCap, 220e3);
+    grid[1].setup (fs, cfg.powerGridCap, 220e3);
 
     // Fixed bias set for ~35 mA idle per EL34 at nominal supply
     const auto& P = PentodeTable::getEL34();
@@ -195,7 +199,7 @@ void PowerAmp::prepare (double sampleRate)
     }
     bias = lo;
 
-    const double idle = 2.0 * P.eval (bias, vbNom - screenDrop, vbNom).ip + iAux;
+    const double idle = 2.0 * nTubes * P.eval (bias, vbNom - screenDrop, vbNom).ip + iAux;
     vnl = vbNom + rSupply * idle;
     vb = vbIdle = vbNom;
 
@@ -211,8 +215,10 @@ double PowerAmp::gridVoltage (int k, double drive, double rs) noexcept
 {
     auto& g = grid[k];
     g.solve (drive, rs);
+    // Parallel tubes on one side: each has its own grid stopper, so the pair
+    // conducts like one grid with nTubes x kg behind rStopper / nTubes.
     GridConduction gcn;
-    gcn.solve (kgP, g.z11 + rStopper, g.v1 + bias);
+    gcn.solve (kgP * nTubes, g.z11 + rStopper / nTubes, g.v1 + bias);
     g.inject (gcn.ig);
     return gcn.conducting ? gcn.u : g.v1 + bias;
 }
@@ -227,21 +233,22 @@ double PowerAmp::solve (double drive1, double rs1, double drive2, double rs2) no
     const double zs = zRes.z1 + zInd.z1;
     const double vg2 = vb - screenDrop;
     const double kq = raa * 0.25;
+    const double nt = nTubes;
 
-    // r(D) = Ia(Vb - Vh(D)) - Ib(Vb + Vh(D)) - D is strictly decreasing:
+    // r(D) = N*Ia(Vb - Vh(D)) - N*Ib(Vb + Vh(D)) - D is strictly decreasing:
     // Newton safeguarded by a bracket (needed when a tube saturates or cuts off).
-    double dd = d, lo = -5.0, hi = 5.0;
+    double dd = d, lo = -10.0, hi = 10.0;
     PentodeTable::Result a {}, b {};
     for (int n = 0; n < 60; ++n)
     {
         const double vh = (zg * dd + zs) * kq;
         a = P.eval (g1, vg2, vb - vh);
         b = P.eval (g2, vg2, vb + vh);
-        const double r = a.ip - b.ip - dd;
+        const double r = nt * (a.ip - b.ip) - dd;
         if (r > 0.0) lo = dd; else hi = dd;
         if (std::abs (r) < 1.0e-10 || hi - lo < 1.0e-12)
             break;
-        const double dr = -(a.dVpk + b.dVpk) * zg * kq - 1.0;
+        const double dr = -nt * (a.dVpk + b.dVpk) * zg * kq - 1.0;
         double nx = dd - r / dr;
         if (! (nx > lo && nx < hi))
             nx = 0.5 * (lo + hi);
@@ -249,7 +256,7 @@ double PowerAmp::solve (double drive1, double rs1, double drive2, double rs2) no
     }
 
     tD = dd;
-    tItot = a.ip + b.ip;
+    tItot = nt * (a.ip + b.ip);
     return -(zg * dd + zs) * kOut;   // OT secondary phased for negative feedback
 }
 
@@ -273,11 +280,12 @@ void PlexiAmp::prepare (double sampleRate)
 {
     fs = sampleRate;
 
-    // V1: ECC83, 100k plate, 820R / 250uF cathode, 68k grid stoppers
-    v1a.setup (fs, v1Supply, 100e3, 820.0, 250e-6);
-    v1b.setup (fs, v1Supply, 100e3, 820.0, 250e-6);
-    // V2a: 100k plate, 820R / 0.68uF cathode
-    v2a.setup (fs, v2Supply, 100e3, 820.0, 0.68e-6);
+    // V1: ECC83, 100k plate, 68k grid stoppers. Cathode per CircuitConfig
+    // (a shared 820R / 250uF cathode is modelled as 1640R / 125uF per half).
+    v1a.setup (fs, v1Supply, 100e3, config.v1Rk, config.v1Ck);
+    v1b.setup (fs, v1Supply, 100e3, config.v1Rk, config.v1Ck);
+    // V2a: 100k plate, 820R cathode, bypassed (0.68uF) or not
+    v2a.setup (fs, v2Supply, 100e3, 820.0, config.v2Ck);
     // V2b: direct-coupled cathode follower, 100k cathode resistor
     cf.setup (fs, v2Supply, 0.0, 100e3, 0.0);
 
@@ -287,8 +295,9 @@ void PlexiAmp::prepare (double sampleRate)
     cf.initDC (v2a.idlePlate, 38e3);
 
     toneStack.prepare (fs);
+    toneStack.setComponents (config.stackSlope, config.stackTreble);
     pi.prepare (fs);
-    power.prepare (fs);
+    power.prepare (fs, config);
 
     buildMixer();
     setControls (controls, true);
@@ -303,7 +312,7 @@ void PlexiAmp::prepare (double sampleRate)
     sagCoef = 1.0 - std::exp (-1.0 / (0.04 * fs));
 
     // settle coupling capacitors
-    for (int i = 0; i < 256; ++i)
+    for (int i = 0; i < 512; ++i)
         processSample (0.0);
 }
 
@@ -315,9 +324,10 @@ void PlexiAmp::buildMixer()
     mixer.addC (0, 1, 22e-9);
     potIdx[0] = mixer.addR (1, 2, 500e3);
     potIdx[1] = mixer.addR (2, -1, 500e3);
-    mixer.addC (1, 2, 500e-12);     // bright cap across the volume pot (500p, JTM-era value)
-    mixer.addR (2, 3, 470e3);       // mixing resistor
-    mixer.addC (2, 3, 470e-12);     // treble bypass on the mixer
+    if (config.brightCap > 0.0)
+        mixer.addC (1, 2, config.brightCap);   // bright cap across the volume pot
+    mixer.addR (2, 3, 470e3);                  // mixing resistor
+    mixer.addC (2, 3, config.mixerCap);        // treble bypass on the mixer
     // Normal channel (V1b plate = node 4)
     mixer.addSource (4, v1Rout);
     mixer.addC (4, 5, 22e-9);
@@ -329,8 +339,9 @@ void PlexiAmp::buildMixer()
 
 void PlexiAmp::updatePresence()
 {
-    // Feedback divider: 27k from the 16R tap into 4.7k || (presence pot + 0.1uF)
-    constexpr double R1 = 27e3, R2 = 4.7e3, C = 0.1e-6;
+    // Feedback divider: NFB resistor from the 16R tap into 4.7k || (presence pot + 0.1uF)
+    const double R1 = nfbResistor;
+    constexpr double R2 = 4.7e3, C = 0.1e-6;
     const double rp = std::max ((1.0 - controls.presence / 10.0) * 5e3, 10.0);
     const double b0 = R2, b1 = R2 * rp * C;
     const double a0 = R1 + R2, a1 = R1 * (R2 + rp) * C + R2 * rp * C;
@@ -338,6 +349,14 @@ void PlexiAmp::updatePresence()
     const double B0 = b0 + b1 * c, B1 = b0 - b1 * c, A0 = a0 + a1 * c, A1 = a0 - a1 * c;
     feedback.b0 = B0 / A0; feedback.b1 = B1 / A0; feedback.b2 = 0.0;
     feedback.a1 = A1 / A0; feedback.a2 = 0.0;
+}
+
+void PlexiAmp::setFeedbackResistor (double ohms) noexcept
+{
+    if (ohms == nfbResistor)
+        return;
+    nfbResistor = ohms;
+    updatePresence();   // keeps the filter state: the change is click-free
 }
 
 void PlexiAmp::setControls (const AmpControls& c, bool force)
