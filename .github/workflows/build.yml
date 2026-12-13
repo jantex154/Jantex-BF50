@@ -13,9 +13,9 @@ env:
 jobs:
   macos:
     name: macOS (AU + VST3 + Standalone, universal)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
         run: |
@@ -24,7 +24,14 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
 
       - name: Build
-        run: cmake --build build --config $BUILD_TYPE --parallel
+        run: cmake --build build --config $BUILD_TYPE --parallel 2>&1 | tee build.log
+
+      - name: Report compile errors
+        if: failure()
+        run: |
+          grep -E "error( [A-Z]+[0-9]+)?:" build.log | sort -u | head -n 80 > errors.txt || true
+          split -l 15 errors.txt chunk_ || true
+          for f in chunk_*; do [ -f "$f" ] && echo "::error title=Compile errors::$(sed ':a;N;$!ba;s/\n/%0A/g' "$f")"; done
 
       - name: Validate Audio Unit (auval)
         run: |
@@ -51,13 +58,26 @@ jobs:
     name: Windows (VST3 + Standalone, x64)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
         run: cmake -S . -B build -A x64
 
       - name: Build
-        run: cmake --build build --config $env:BUILD_TYPE --parallel
+        shell: pwsh
+        run: |
+          cmake --build build --config $env:BUILD_TYPE --parallel 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Report compile errors
+        if: failure()
+        shell: pwsh
+        run: |
+          $errs = Select-String -Path build.log -Pattern "error [A-Z]+[0-9]+:|error:|fatal error" | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique | Select-Object -First 80
+          for ($i = 0; $i -lt $errs.Count; $i += 15) {
+            $chunk = ($errs[$i..([Math]::Min($i + 14, $errs.Count - 1))] -join "%0A")
+            Write-Output "::error title=Compile errors::$chunk"
+          }
 
       - name: Package
         shell: pwsh
